@@ -738,7 +738,12 @@
       const risers = moves.filter(m => m.pct > 0).sort((a, b) => b.pct - a.pct).slice(0, 10);
 
       if (drops.length === 0 && risers.length === 0) {
-        section.classList.add('hidden');
+        const waiting = `<p class="text-xs text-slate-400 py-3">No significant price moves yet. A fresh price snapshot is taken every Sunday &mdash; movers will appear here automatically.</p>`;
+        document.getElementById('movers-drops').innerHTML = waiting;
+        document.getElementById('movers-risers').innerHTML = waiting;
+        document.getElementById('movers-caption').textContent =
+          `Comparing live prices vs snapshot from ${state.priceSnapshot.date}. Next automatic snapshot: Sunday.`;
+        section.classList.remove('hidden');
         return;
       }
 
