@@ -208,7 +208,7 @@
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 space-y-6">
 
     <!-- Summary Stats Bar -->
-    <section aria-label="Collection summary statistics" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+    <section aria-label="Collection summary statistics" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 sm:p-4">
         <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Unique Listings</p>
         <p id="stat-unique" class="text-2xl font-bold text-slate-100 mt-1">0</p>
@@ -220,10 +220,6 @@
       <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 sm:p-4">
         <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Filtered Shown</p>
         <p id="stat-filtered" class="text-2xl font-bold text-slate-100 mt-1">0</p>
-      </div>
-      <div class="bg-slate-900/90 border border-amber-500/30 rounded-xl p-3.5 sm:p-4">
-        <p class="text-[11px] uppercase tracking-wider text-amber-400/90 font-semibold">Combined Friend Value</p>
-        <p id="stat-value" class="text-2xl font-bold text-amber-400 mt-1">$0.00</p>
       </div>
       <div class="col-span-2 lg:col-span-1 bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-col justify-center gap-1.5">
         <div class="flex items-center justify-between text-xs">
@@ -342,6 +338,7 @@
           <button type="button" data-color="R" title="Red" class="color-pill w-8 h-8 rounded-full text-xs font-bold border border-slate-700 bg-slate-950 text-rose-400 hover:border-rose-400 transition cursor-pointer flex items-center justify-center">R</button>
           <button type="button" data-color="G" title="Green" class="color-pill w-8 h-8 rounded-full text-xs font-bold border border-slate-700 bg-slate-950 text-emerald-400 hover:border-emerald-400 transition cursor-pointer flex items-center justify-center">G</button>
           <button type="button" data-color="C" title="Colorless" class="color-pill w-8 h-8 rounded-full text-xs font-bold border border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-300 transition cursor-pointer flex items-center justify-center">C</button>
+          <button type="button" data-color="M" title="Multicolor (2+ colors)" class="color-pill w-8 h-8 rounded-full text-[10px] font-bold border border-slate-700 bg-gradient-to-br from-amber-100 via-sky-300 to-emerald-400 text-slate-900 hover:ring-2 hover:ring-amber-400 transition cursor-pointer flex items-center justify-center">M</button>
         </div>
 
         <button id="reset-filters-btn" type="button" class="text-xs text-slate-400 hover:text-amber-400 underline underline-offset-2 transition cursor-pointer">
@@ -975,7 +972,9 @@
         // Color identity filter (must contain all selected colors; 'C' matches colorless)
         if (f.colors.size > 0) {
           const ci = sf?.color_identity || [];
-          if (f.colors.has('C')) {
+          if (f.colors.has('M')) {
+            if (ci.length < 2) return false;
+          } else if (f.colors.has('C')) {
             if (ci.length !== 0) return false;
           } else {
             for (const col of f.colors) {
@@ -1018,14 +1017,11 @@
 
     function updateSummaryStats() {
       let totalCopies = 0;
-      let totalValue = 0;
       let tier825Copies = 0;
       let tier850Copies = 0;
 
       for (const c of state.cards) {
         totalCopies += c.quantity;
-        const fp = getFriendPrice(c);
-        if (fp !== null) totalValue += fp * c.quantity;
         if (Math.abs(c.discountMultiplier - 0.815) < 0.005) tier825Copies += c.quantity;
         else tier850Copies += c.quantity;
       }
@@ -1033,7 +1029,6 @@
       document.getElementById('stat-unique').textContent = state.cards.length.toLocaleString();
       document.getElementById('stat-copies').textContent = totalCopies.toLocaleString();
       document.getElementById('stat-filtered').textContent = state.filteredCards.length.toLocaleString();
-      document.getElementById('stat-value').textContent = '$' + totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       document.getElementById('stat-tier-825').textContent = `${tier825Copies.toLocaleString()} copies`;
       document.getElementById('stat-tier-850').textContent = `${tier850Copies.toLocaleString()} copies`;
     }
@@ -1661,12 +1656,16 @@
             state.filters.colors.delete(c);
             btn.classList.remove('ring-2', 'ring-amber-400', 'bg-slate-800');
           } else {
-            if (c === 'C') {
+            if (c === 'C' || c === 'M') {
               state.filters.colors.clear();
               document.querySelectorAll('.color-pill').forEach(b => b.classList.remove('ring-2', 'ring-amber-400', 'bg-slate-800'));
-            } else if (state.filters.colors.has('C')) {
-              state.filters.colors.delete('C');
-              document.querySelector('.color-pill[data-color="C"]').classList.remove('ring-2', 'ring-amber-400', 'bg-slate-800');
+            } else {
+              if (state.filters.colors.has('C') || state.filters.colors.has('M')) {
+                state.filters.colors.delete('C');
+                state.filters.colors.delete('M');
+                document.querySelector('.color-pill[data-color="C"]').classList.remove('ring-2', 'ring-amber-400', 'bg-slate-800');
+                document.querySelector('.color-pill[data-color="M"]').classList.remove('ring-2', 'ring-amber-400', 'bg-slate-800');
+              }
             }
             state.filters.colors.add(c);
             btn.classList.add('ring-2', 'ring-amber-400', 'bg-slate-800');
