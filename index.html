@@ -255,20 +255,18 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
         <div class="bg-gradient-to-br from-emerald-950/60 to-slate-900 border border-emerald-500/25 rounded-2xl p-3.5 sm:p-4">
           <div class="flex items-center justify-between gap-2 mb-2.5">
-            <h2 class="text-sm font-bold text-emerald-300 flex items-center gap-1.5">
-              <i data-lucide="trending-down" class="w-4 h-4"></i>
-              Top 10 Price Drops
-              <span class="text-[10px] font-semibold uppercase tracking-wide bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded-md">Buy now, price drop!</span>
+            <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-1.5">
+              <i data-lucide="trending-down" class="w-4 h-4 text-emerald-400"></i>
+              Top 10 Drops
             </h2>
           </div>
           <div id="movers-drops" class="flex gap-2 overflow-x-auto pb-1.5"></div>
         </div>
         <div class="bg-gradient-to-br from-rose-950/50 to-slate-900 border border-rose-500/25 rounded-2xl p-3.5 sm:p-4">
           <div class="flex items-center justify-between gap-2 mb-2.5">
-            <h2 class="text-sm font-bold text-rose-300 flex items-center gap-1.5">
-              <i data-lucide="trending-up" class="w-4 h-4"></i>
+            <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-4 h-4 text-rose-400"></i>
               Top 10 Risers
-              <span class="text-[10px] font-semibold uppercase tracking-wide bg-rose-500/15 border border-rose-500/30 text-rose-200 px-1.5 py-0.5 rounded-md">Buy while they're hot!</span>
             </h2>
           </div>
           <div id="movers-risers" class="flex gap-2 overflow-x-auto pb-1.5"></div>
@@ -742,7 +740,7 @@
         document.getElementById('movers-drops').innerHTML = waiting;
         document.getElementById('movers-risers').innerHTML = waiting;
         document.getElementById('movers-caption').textContent =
-          `Comparing live prices vs snapshot from ${state.priceSnapshot.date}. Next automatic snapshot: Sunday.`;
+          `TCGplayer reference prices vs. snapshot from ${state.priceSnapshot.date}. Updated weekly.`;
         section.classList.remove('hidden');
         return;
       }
@@ -775,7 +773,7 @@
         : '<p class="text-xs text-slate-500 py-4">No risers since the last snapshot.</p>';
 
       document.getElementById('movers-caption').textContent =
-        `Reference (TCGplayer) prices vs snapshot from ${state.priceSnapshot.date}. Prices update automatically each week.`;
+        `TCGplayer reference prices vs. snapshot from ${state.priceSnapshot.date}. Updated weekly.`;
       section.classList.remove('hidden');
       if (window.lucide?.createIcons) { try { lucide.createIcons(); } catch {} }
     }
