@@ -250,6 +250,33 @@
       </div>
     </section>
 
+    <!-- Price Movers: Top Drops & Top Risers -->
+    <section id="price-movers" class="hidden" aria-label="Price movers">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
+        <div class="bg-gradient-to-br from-emerald-950/60 to-slate-900 border border-emerald-500/25 rounded-2xl p-3.5 sm:p-4">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <h2 class="text-sm font-bold text-emerald-300 flex items-center gap-1.5">
+              <i data-lucide="trending-down" class="w-4 h-4"></i>
+              Top 10 Price Drops
+              <span class="text-[10px] font-semibold uppercase tracking-wide bg-emerald-500/15 border border-emerald-500/30 text-emerald-200 px-1.5 py-0.5 rounded-md">Buy now, price drop!</span>
+            </h2>
+          </div>
+          <div id="movers-drops" class="flex gap-2 overflow-x-auto pb-1.5"></div>
+        </div>
+        <div class="bg-gradient-to-br from-rose-950/50 to-slate-900 border border-rose-500/25 rounded-2xl p-3.5 sm:p-4">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <h2 class="text-sm font-bold text-rose-300 flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-4 h-4"></i>
+              Top 10 Risers
+              <span class="text-[10px] font-semibold uppercase tracking-wide bg-rose-500/15 border border-rose-500/30 text-rose-200 px-1.5 py-0.5 rounded-md">Buy while they're hot!</span>
+            </h2>
+          </div>
+          <div id="movers-risers" class="flex gap-2 overflow-x-auto pb-1.5"></div>
+        </div>
+      </div>
+      <p id="movers-caption" class="text-[10px] text-slate-500 mt-1.5 text-right"></p>
+    </section>
+
     <!-- Filters & Search Panel -->
     <section aria-label="Search and filters" class="bg-slate-900/85 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
       <!-- Top Row: Search + View Toggle + Sort -->
@@ -587,6 +614,9 @@
     };
 
     const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+    const MOVER_MIN_PREV = 0.5;     // ignore cheap cards with noisy %
+    const MOVER_MIN_DELTA = 0.10;   // require a meaningful absolute move
+    const MOVER_MIN_PCT = 2;        // and a meaningful % move
     const BATCH_SIZE = 75;
     const BATCH_DELAY_MS = 550;
     const PLACEHOLDER_IMG = 'https://placehold.co/488x680/0f172a/64748b?text=MTG+Card';
@@ -613,6 +643,7 @@
         sort: 'name-asc',
       },
       isSyncing: false,
+      priceSnapshot: null,    // { date, prices: { id: {usd, usd_foil, usd_etched} } }
     };
 
     // ---------- Helpers ----------
@@ -651,6 +682,97 @@
         el.style.transform = 'translateY(-8px)';
         setTimeout(() => el.remove(), 300);
       }, 3200);
+    }
+
+    // ---------- Price Movers (Top Drops / Top Risers) ----------
+    async function loadPriceSnapshot() {
+      try {
+        const res = await fetch('./price_snapshot.json', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.prices && Object.keys(json.prices).length > 0) {
+            state.priceSnapshot = json;
+            renderPriceMovers();
+          }
+        }
+      } catch (err) {
+        console.info('No price snapshot available:', err.message);
+      }
+    }
+
+    function getSnapshotRefPrice(id, foil) {
+      const entry = state.priceSnapshot?.prices?.[id];
+      if (!entry) return null;
+      let raw = null;
+      if (foil === 'etched') raw = entry.usd_etched ?? entry.usd_foil ?? entry.usd;
+      else if (foil === 'foil') raw = entry.usd_foil ?? entry.usd;
+      else raw = entry.usd;
+      const num = parseFloat(raw);
+      return Number.isFinite(num) && num > 0 ? num : null;
+    }
+
+    function renderPriceMovers() {
+      const section = document.getElementById('price-movers');
+      if (!section || !state.priceSnapshot || state.cards.length === 0) return;
+
+      // One representative row per unique printing (same Scryfall ID + foil)
+      const reps = new Map();
+      for (const c of state.cards) {
+        const k = `${c.scryfallId}__${c.foil || 'normal'}`;
+        if (!reps.has(k)) reps.set(k, c);
+      }
+
+      const moves = [];
+      for (const card of reps.values()) {
+        const prev = getSnapshotRefPrice(card.scryfallId, card.foil);
+        const cur = getReferencePrice(card);
+        if (prev === null || cur === null) continue;
+        const delta = cur - prev;
+        const pct = (delta / prev) * 100;
+        if (prev < MOVER_MIN_PREV) continue;
+        if (Math.abs(delta) < MOVER_MIN_DELTA || Math.abs(pct) < MOVER_MIN_PCT) continue;
+        moves.push({ card, prev, cur, delta, pct });
+      }
+
+      const drops = moves.filter(m => m.pct < 0).sort((a, b) => a.pct - b.pct).slice(0, 10);
+      const risers = moves.filter(m => m.pct > 0).sort((a, b) => b.pct - a.pct).slice(0, 10);
+
+      if (drops.length === 0 && risers.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      const itemHtml = (m, rising) => {
+        const imgs = getCardImages(m.card);
+        const badge = rising
+          ? `<span class="px-1 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 whitespace-nowrap">+${m.pct.toFixed(1)}%</span>`
+          : `<span class="px-1 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap">${m.pct.toFixed(1)}%</span>`;
+        return `
+          <button type="button" data-mover-key="${escapeHtml(m.card._key)}"
+            class="mover-item shrink-0 w-32 text-left rounded-xl bg-slate-950/80 border border-slate-800 hover:border-slate-600 p-2 transition cursor-pointer">
+            <img src="${escapeHtml(imgs.front)}" alt="" loading="lazy" class="w-full h-20 object-contain rounded-md bg-slate-900" />
+            <p class="text-[11px] font-semibold text-slate-200 truncate mt-1.5" title="${escapeHtml(m.card.name)}">${escapeHtml(m.card.name)}</p>
+            <div class="flex items-center justify-between gap-1 mt-0.5">
+              <span class="text-[10px] text-slate-500 line-through">$${m.prev.toFixed(2)}</span>
+              ${badge}
+            </div>
+            <p class="text-xs font-bold ${rising ? 'text-rose-300' : 'text-emerald-300'} mt-0.5">$${m.cur.toFixed(2)}</p>
+          </button>`;
+      };
+
+      const dropsEl = document.getElementById('movers-drops');
+      const risersEl = document.getElementById('movers-risers');
+      dropsEl.innerHTML = drops.length
+        ? drops.map(m => itemHtml(m, false)).join('')
+        : '<p class="text-xs text-slate-500 py-4">No price drops since the last snapshot.</p>';
+      risersEl.innerHTML = risers.length
+        ? risers.map(m => itemHtml(m, true)).join('')
+        : '<p class="text-xs text-slate-500 py-4">No risers since the last snapshot.</p>';
+
+      document.getElementById('movers-caption').textContent =
+        `Reference (TCGplayer) prices vs snapshot from ${state.priceSnapshot.date}. Prices update automatically each week.`;
+      section.classList.remove('hidden');
+      if (window.lucide?.createIcons) { try { lucide.createIcons(); } catch {} }
     }
 
     // ---------- Pricing Helpers ----------
@@ -790,6 +912,7 @@
       populateSetFilter();
       applyFiltersAndRender();
       updateCartUI();
+      loadPriceSnapshot();
 
       if (state.cards.length > 0) {
         const missingIds = getMissingScryfallIds();
@@ -927,6 +1050,7 @@
         }
 
         saveScryfallCache();
+        renderPriceMovers();
         setSyncStatus(`Synced ${idsToFetch.length} cards`, 'emerald');
         showToast(`Scryfall sync complete (${idsToFetch.length} unique printings updated).`, 'success');
       } catch (err) {
@@ -1737,6 +1861,12 @@
           else state.flippedCards.add(key);
           renderCards();
         }
+      });
+
+      // Price movers: click a mover card to open its detail modal
+      document.getElementById('price-movers').addEventListener('click', (e) => {
+        const el = e.target.closest('.mover-item');
+        if (el?.dataset.moverKey) openDetailModal(el.dataset.moverKey);
       });
 
       document.getElementById('cards-section').addEventListener('change', (e) => {
